@@ -1,0 +1,35 @@
+[
+  {
+    "question": "What is BERT?",
+    "document": "test.pdf",
+    "expected_pages": [2],
+    "answerable": true
+  },
+  {
+    "question": "What are embeddings?",
+    "document": "test.pdf",
+    "expected_pages": [4],
+    "answerable": true
+  },
+  {
+    "question": "What is latent space?",
+    "document": "test.pdf",
+    "expected_pages": [8],
+    "answerable": true
+  },
+  {
+    "question": "What is RLHF?",
+    "document": "test.pdf",
+    "answerable": true
+  },
+  {
+    "question": "Who founded OpenAI?",
+    "document": "test.pdf",
+    "answerable": false
+  },
+  {
+    "question": "What is the capital of France?",
+    "document": "test.pdf",
+    "answerable": false
+  }
+]

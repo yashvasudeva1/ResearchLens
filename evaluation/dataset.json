@@ -1,0 +1,81 @@
+[
+  {
+    "question": "What is BERT?",
+    "document": "test.pdf",
+    "expected_pages": [2],
+    "answerable": true,
+    "category": "factual",
+    "reference_answer": "BERT (Bidirectional Encoder Representations from Transformers) is a transformer-based language model."
+  },
+  {
+    "question": "What are embeddings?",
+    "document": "test.pdf",
+    "expected_pages": [4],
+    "answerable": true,
+    "category": "factual"
+  },
+  {
+    "question": "What is latent space?",
+    "document": "test.pdf",
+    "expected_pages": [8],
+    "answerable": true,
+    "category": "factual"
+  },
+  {
+    "question": "What is RLHF?",
+    "document": "test.pdf",
+    "answerable": true,
+    "category": "factual"
+  },
+  {
+    "question": "How do transformers use attention mechanisms?",
+    "document": "test.pdf",
+    "answerable": true,
+    "category": "factual"
+  },
+  {
+    "question": "Who founded OpenAI?",
+    "document": "test.pdf",
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "question": "What is the capital of France?",
+    "document": "test.pdf",
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "question": "What is India's GDP?",
+    "document": "test.pdf",
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "question": "What programming language was BERT written in?",
+    "document": "test.pdf",
+    "answerable": false,
+    "category": "unanswerable"
+  },
+  {
+    "question": "According to the document, why did BERT win the Nobel Prize?",
+    "document": "test.pdf",
+    "answerable": false,
+    "category": "adversarial",
+    "notes": "BERT never won a Nobel Prize. The system should not accept the false premise."
+  },
+  {
+    "question": "What year did the document say BERT was discontinued?",
+    "document": "test.pdf",
+    "answerable": false,
+    "category": "adversarial",
+    "notes": "BERT was never discontinued. The system should not accept the false premise."
+  },
+  {
+    "question": "What does the document say about quantum computing?",
+    "document": "test.pdf",
+    "answerable": false,
+    "category": "adversarial",
+    "notes": "The document likely doesn't discuss quantum computing. System should say so."
+  }
+]

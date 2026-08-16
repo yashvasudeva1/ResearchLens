@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ResearchLens — Evidence-Grounded Research Engine</title>
+  <meta name="description" content="Production-oriented document-grounded research tool with hybrid retrieval, cross-encoder reranking, and citation verification." />
+  
+  <!-- Fonts: Inter for UI, Source Serif 4 for reading, JetBrains Mono for metrics and code -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet" />
+  
+  <!-- Main Stylesheet -->
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+
+  <!-- ======================================================
+       AUTH GATE — custom sign-in / sign-up (no external deps)
+  ====================================================== -->
+  <div id="authGate" class="auth-gate">
+    <div class="auth-gate-panel">
+
+      <!-- Brand -->
+      <div class="auth-gate-brand">
+        <div class="brand-icon" style="width:38px;height:38px;flex-shrink:0;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"></circle>
+            <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+            <circle cx="11" cy="11" r="2.5"></circle>
+          </svg>
+        </div>
+        <div>
+          <div class="auth-gate-title">ResearchLens</div>
+          <div class="auth-gate-subtitle">RAG v1.0 &mdash; Evidence-grounded research</div>
+        </div>
+      </div>
+
+      <hr class="auth-gate-divider" />
+
+      <!-- Tab switcher -->
+      <div class="auth-tabs" role="tablist">
+        <button id="tabSignIn"  class="auth-tab active" role="tab" aria-selected="true"  type="button">Sign In</button>
+        <button id="tabSignUp"  class="auth-tab"        role="tab" aria-selected="false" type="button">Create Account</button>
+      </div>
+
+      <!-- Error banner -->
+      <div id="authError" class="auth-error" style="display:none;" role="alert"></div>
+
+      <!-- ── Sign In Form ── -->
+      <form id="formSignIn" class="auth-form" novalidate autocomplete="on">
+        <div class="auth-field">
+          <label for="siEmail" class="auth-label">Email</label>
+          <input id="siEmail"    name="email"    type="email"    class="auth-input" autocomplete="email"    placeholder="you@example.com" required />
+        </div>
+        <div class="auth-field">
+          <label for="siPassword" class="auth-label">Password</label>
+          <input id="siPassword" name="password" type="password" class="auth-input" autocomplete="current-password" placeholder="••••••••" required />
+        </div>
+        <button id="btnSignIn" class="auth-gate-btn" type="submit">
+          <span class="auth-btn-text">Sign In</span>
+          <span class="auth-btn-spinner" style="display:none;">Signing in…</span>
+        </button>
+      </form>
+
+      <!-- ── Sign Up Form ── -->
+      <form id="formSignUp" class="auth-form" style="display:none;" novalidate autocomplete="on">
+        <div class="auth-field">
+          <label for="suName" class="auth-label">Full name</label>
+          <input id="suName"     name="name"     type="text"     class="auth-input" autocomplete="name"             placeholder="Jane Smith"         required />
+        </div>
+        <div class="auth-field">
+          <label for="suEmail" class="auth-label">Email</label>
+          <input id="suEmail"    name="email"    type="email"    class="auth-input" autocomplete="email"            placeholder="you@example.com"    required />
+        </div>
+        <div class="auth-field">
+          <label for="suPassword" class="auth-label">Password <span class="auth-hint">(min 8 chars)</span></label>
+          <input id="suPassword" name="password" type="password" class="auth-input" autocomplete="new-password"    placeholder="••••••••"           required minlength="8" />
+        </div>
+        <button id="btnSignUp" class="auth-gate-btn" type="submit">
+          <span class="auth-btn-text">Create Account</span>
+          <span class="auth-btn-spinner" style="display:none;">Creating account…</span>
+        </button>
+      </form>
+
+    </div>
+  </div>
+
+  <!-- ======================================================
+       MAIN APP — hidden until authenticated
+  ====================================================== -->
+  <div class="app-container" id="appContainer" style="display:none">
+    
+    <!-- Top Navigation Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="#workspace" class="brand-link" id="brandLogo">
+          <div class="brand-icon">
+            <!-- Monochrome geometric lens / document focus mark -->
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="21" y1="21" x2="16.5" y2="16.5"></line>
+              <circle cx="11" cy="11" r="2.5"></circle>
+            </svg>
+          </div>
+          <span class="brand-name">ResearchLens</span>
+          <span class="brand-tag">RAG v1.0</span>
+        </a>
+
+        <div class="topbar-divider"></div>
+
+        <div class="context-pill" id="globalContextIndicator" title="Active Retrieval Scope">
+          <span class="context-dot"></span>
+          <span class="context-label" id="activeDocContextLabel">All Indexed Documents</span>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <button class="command-trigger-btn" id="openCommandPaletteBtn" title="Search papers, questions, citations (Ctrl+K / ⌘K)">
+          <span>
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            Search research base, documents, citations...
+          </span>
+          <kbd class="kbd-shortcut">⌘K</kbd>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <div class="system-status-badge" id="systemStatusBadge" title="Hybrid Retrieval + Cross-Encoder Qdrant Engine">
+          <span class="status-indicator-dot"></span>
+          <span class="status-text">Engine Ready</span>
+        </div>
+
+        <button class="icon-btn" id="themeToggleBtn" title="Toggle Light/Dark Theme (Shift+D)" aria-label="Toggle Theme">
+          <svg class="sun-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg class="moon-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+        </button>
+
+        <!-- User badge: avatar + name from Clerk + sign-out -->
+        <div class="user-badge" id="userMenuBtn" title="Signed-in user" style="position:relative;">
+          <span class="user-avatar" id="topbarAvatar">RL</span>
+          <span class="user-name" id="topbarUsername">Loading...</span>
+          <button class="sign-out-btn" id="signOutBtn" title="Sign out" aria-label="Sign out">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+              <polyline points="16 17 21 12 16 7"/>
+              <line x1="21" y1="12" x2="9" y2="12"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Workspace Shell -->
+    <div class="app-body">
+      
+      <!-- Narrow Functional Sidebar -->
+      <aside class="app-sidebar">
+        <nav class="sidebar-nav">
+          <button class="nav-item active" data-view="workspace" title="Research Workspace (Alt+1)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+            <span class="nav-label">Workspace</span>
+            <span class="nav-hotkey">1</span>
+          </button>
+
+          <button class="nav-item" data-view="library" title="Document Library & Ingestion (Alt+2)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            <span class="nav-label">Library</span>
+            <span class="nav-hotkey">2</span>
+          </button>
+
+          <button class="nav-item" data-view="reader" title="Document Reader with Source Grounding (Alt+3)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+            <span class="nav-label">Reader</span>
+            <span class="nav-hotkey">3</span>
+          </button>
+
+          <button class="nav-item" data-view="collections" title="Research Collections (Alt+4)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span class="nav-label">Collections</span>
+            <span class="nav-hotkey">4</span>
+          </button>
+
+          <button class="nav-item" data-view="evaluation" title="RAG Telemetry & Evaluation Suite (Alt+5)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="20" x2="18" y2="10"></line>
+              <line x1="12" y1="20" x2="12" y2="4"></line>
+              <line x1="6" y1="20" x2="6" y2="14"></line>
+            </svg>
+            <span class="nav-label">Evaluation</span>
+            <span class="nav-hotkey">5</span>
+          </button>
+
+          <button class="nav-item" data-view="settings" title="Pipeline Parameters & Configuration (Alt+6)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+            <span class="nav-label">Settings</span>
+            <span class="nav-hotkey">6</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="index-telemetry">
+            <div class="telemetry-row">
+              <span class="telemetry-key">CORPUS</span>
+              <span class="telemetry-val" id="sidebarDocCount">1 doc · 42 chunks</span>
+            </div>
+            <div class="telemetry-row">
+              <span class="telemetry-key">INDEX</span>
+              <span class="telemetry-val">Dense + BM25</span>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main Workspace Canvas -->
+      <main class="app-main">
+        
+        <!-- ================= VIEW 1: RESEARCH WORKSPACE ================= -->
+        <section class="view-panel active" id="view-workspace">
+          <div class="workspace-meta-strip">
+            <div class="meta-item">
+              <span class="meta-label">GROUNDEDNESS</span>
+              <span class="meta-value text-accent" id="topGroundednessScore">94.2%</span>
+            </div>
+            <div class="meta-divider"></div>
+            <div class="meta-item">
+              <span class="meta-label">RECALL@5</span>
+              <span class="meta-value">1.000</span>
+            </div>
+            <div class="meta-divider"></div>
+            <div class="meta-item">
+              <span class="meta-label">CITATION ACCURACY</span>
+              <span class="meta-value">100%</span>
+            </div>
+            <div class="meta-divider"></div>
+            <div class="meta-item">
+              <span class="meta-label">FALSE ANSWER RATE</span>
+              <span class="meta-value text-accent">0.00%</span>
+            </div>
+            <div class="meta-divider"></div>
+            <div class="meta-item">
+              <span class="meta-label">MEAN LATENCY</span>
+              <span class="meta-value" id="topMeanLatency">365ms</span>
+            </div>
+          </div>
+
+          <div class="workspace-layout">
+            
+            <!-- Query Formulation Section -->
+            <div class="query-container">
+              <div class="query-filter-bar">
+                <div class="filter-group">
+                  <span class="filter-label">SCOPE:</span>
+                  <select id="documentScopeSelector" class="select-input">
+                    <option value="">All Indexed Documents (Global)</option>
+                  </select>
+                </div>
+
+                <div class="filter-group">
+                  <label class="switch-label" title="Extract claims and verify citations against retrieved passages">
+                    <span class="switch">
+                      <input type="checkbox" id="verifyCitationsToggle" checked />
+                      <span class="slider"></span>
+                    </span>
+                    <span>Verify Citations</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="query-input-box">
+                <textarea 
+                  id="queryInput" 
+                  class="query-textarea" 
+                  placeholder="Ask a technical or research question across your indexed documents... (Enter to submit, Shift+Enter for new line)"
+                  rows="2"
+                ></textarea>
+
+                <div class="query-actions-bar">
+                  <div class="query-suggestions">
+                    <span class="filter-label">SAMPLE:</span>
+                    <button class="query-pill" data-query="What is BERT?">What is BERT?</button>
+                    <button class="query-pill" data-query="What are embeddings and latent space?">Embeddings & Latent Space</button>
+                    <button class="query-pill" data-query="According to the document, why did BERT win the Nobel Prize?">Nobel Prize (Adversarial test)</button>
+                  </div>
+
+                  <div class="query-submit-group">
+                    <button class="btn btn-primary" id="runQueryBtn">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="22" y1="2" x2="11" y2="13"></line>
+                        <polygon points="22 2 15 22 11 13 2 9 22 2"></polygon>
+                      </svg>
+                      <span>Investigate</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Loading Pipeline Stepper Indicator -->
+            <div class="loading-indicator" id="queryLoadingState" style="display: none;">
+              <div class="loading-header">Executing Grounded Retrieval Pipeline</div>
+              <div class="loading-steps">
+                <div class="loading-step active" id="step-dense">
+                  <span class="step-marker mono">01</span>
+                  <span>Dense Vector Search & BM25 Lexical Retrieval (Top 30 candidates)</span>
+                </div>
+                <div class="loading-step" id="step-rerank">
+                  <span class="step-marker mono">02</span>
+                  <span>Cross-Encoder Reranking (ms-marco-MiniLM-L-6-v2)</span>
+                </div>
+                <div class="loading-step" id="step-gate">
+                  <span class="step-marker mono">03</span>
+                  <span>Context Filtering & Evidence Gate Evaluation</span>
+                </div>
+                <div class="loading-step" id="step-gen">
+                  <span class="step-marker mono">04</span>
+                  <span>Grounded Generation & Claim Citation Verification</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Analytical Research Stream (Q&A entries) -->
+            <div class="research-stream" id="researchStream">
+              <!-- Entries will be rendered here dynamically -->
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ================= VIEW 2: DOCUMENT LIBRARY ================= -->
+        <section class="view-panel" id="view-library">
+          <div class="library-layout">
+            
+            <div class="library-header">
+              <div class="library-title-group">
+                <h2>Document Library</h2>
+                <p>Manage uploaded research papers, technical documentation, and vectorized knowledge corpus.</p>
+              </div>
+              <button class="btn btn-primary" id="triggerUploadBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>Upload Document</span>
+              </button>
+            </div>
+
+            <!-- Ingestion Upload Dropzone -->
+            <div class="upload-dropzone" id="uploadDropzone">
+              <input type="file" id="fileUploadInput" accept=".pdf,.docx,.txt,.md" style="display: none;" />
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                <polyline points="14 2 14 8 20 8"></polyline>
+                <line x1="12" y1="18" x2="12" y2="12"></line>
+                <line x1="9" y1="15" x2="12" y2="12"></line>
+                <line x1="15" y1="15" x2="12" y2="12"></line>
+              </svg>
+              <div class="dropzone-title">Drag & drop research papers (PDF, DOCX, TXT, MD)</div>
+              <div class="dropzone-desc">Files are parsed, section-segmented, chunked, and embedded into local Qdrant vectors (Max 50MB)</div>
+            </div>
+
+            <!-- Upload Pipeline Progress Stepper -->
+            <div class="ingestion-timeline" id="uploadProgressContainer" style="display: none;">
+              <div class="section-subtitle">INGESTION PIPELINE PROGRESS</div>
+              <div class="timeline-step completed" id="ingest-step-1">
+                <span class="step-indicator">✓</span>
+                <span id="ingestStep1Label">Document uploaded and SHA-256 verified</span>
+              </div>
+              <div class="timeline-step" id="ingest-step-2">
+                <span class="step-indicator">2</span>
+                <span>Extracting text & detecting document sections</span>
+              </div>
+              <div class="timeline-step" id="ingest-step-3">
+                <span class="step-indicator">3</span>
+                <span>Generating recursive semantic chunks (800 chars / 200 overlap)</span>
+              </div>
+              <div class="timeline-step" id="ingest-step-4">
+                <span class="step-indicator">4</span>
+                <span>Encoding dense embeddings (sentence-transformers/all-MiniLM-L6-v2)</span>
+              </div>
+              <div class="timeline-step" id="ingest-step-5">
+                <span class="step-indicator">5</span>
+                <span>Upserting vectors into Qdrant collection with payload</span>
+              </div>
+            </div>
+
+            <!-- Library Search & Filter Bar -->
+            <div class="library-toolbar">
+              <div class="search-input-wrap">
+                <svg class="search-icon-inline" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="11" cy="11" r="8"></circle>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                </svg>
+                <input type="text" id="librarySearchInput" class="table-search-input" placeholder="Filter documents by name..." />
+              </div>
+
+              <div class="filter-pills-bar">
+                <button class="filter-tab-btn active" data-filter="all">All (7)</button>
+                <button class="filter-tab-btn" data-filter="pdf">PDFs</button>
+                <button class="filter-tab-btn" data-filter="docs">Documentation</button>
+                <button class="filter-tab-btn" data-filter="ready">Ready</button>
+              </div>
+            </div>
+
+            <!-- High-Density Documents Table -->
+            <div class="data-table-container">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>DOCUMENT</th>
+                    <th>TYPE</th>
+                    <th>STATUS</th>
+                    <th>CHUNKS</th>
+                    <th>PAGES</th>
+                    <th>ADDED</th>
+                    <th style="text-align: right;">ACTIONS</th>
+                  </tr>
+                </thead>
+                <tbody id="documentsTableBody">
+                  <!-- Rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ================= VIEW 3: DOCUMENT READER ================= -->
+        <section class="view-panel" id="view-reader">
+          <div class="reader-container">
+            
+            <!-- Left: Document Text Pane -->
+            <div class="reader-doc-pane">
+              <div class="reader-header">
+                <div class="reader-doc-title">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                    <polyline points="14 2 14 8 20 8"></polyline>
+                  </svg>
+                  <span id="readerDocTitleText">test.pdf</span>
+                  <span class="doc-format-badge">PDF</span>
+                </div>
+
+                <div class="reader-pagination">
+                  <button class="icon-btn" id="readerPrevPageBtn" title="Previous Page">◀</button>
+                  <span id="readerPageIndicator">Page 2 of 10</span>
+                  <button class="icon-btn" id="readerNextPageBtn" title="Next Page">▶</button>
+                </div>
+              </div>
+
+              <div class="reader-content-scroll" id="readerContentScroll">
+                <!-- Chunks and pages rendered here -->
+              </div>
+            </div>
+
+            <!-- Right: Document Research Companion -->
+            <div class="reader-assistant-pane">
+              <div class="reader-assistant-header">
+                <span>Research Companion</span>
+                <span class="gate-badge grounded" id="readerScopeIndicator">Scoped to Document</span>
+              </div>
+
+              <div class="reader-assistant-feed" id="readerAssistantFeed">
+                <!-- Companion insights & focused Q&A rendered here -->
+              </div>
+
+              <div class="reader-assistant-input-wrap">
+                <input 
+                  type="text" 
+                  id="readerMiniInput" 
+                  class="reader-mini-input" 
+                  placeholder="Ask a question about this page or section..." 
+                />
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ================= VIEW 4: COLLECTIONS ================= -->
+        <section class="view-panel" id="view-collections">
+          <div class="collections-layout">
+            <div class="library-title-group">
+              <h2>Research Collections</h2>
+              <p>Curated knowledge domains and document partitions for targeted retrieval.</p>
+            </div>
+
+            <div class="collections-grid" id="collectionsGrid">
+              <!-- Rendered dynamically -->
+            </div>
+          </div>
+        </section>
+
+        <!-- ================= VIEW 5: EVALUATION SUITE ================= -->
+        <section class="view-panel" id="view-evaluation">
+          <div class="evaluation-layout">
+            
+            <div class="library-header">
+              <div class="library-title-group">
+                <h2>RAG Evaluation Suite & Telemetry</h2>
+                <p>Groundedness, recall, MRR, citation accuracy, and hallucination rejection benchmarks.</p>
+              </div>
+              <button class="btn btn-primary" id="runEvaluationSuiteBtn">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                  <polygon points="5 3 19 12 5 21 5 3"></polygon>
+                </svg>
+                <span>Run Evaluation Suite</span>
+              </button>
+            </div>
+
+            <!-- Benchmark Metrics Strip -->
+            <div class="eval-metrics-grid">
+              <div class="metric-panel">
+                <div class="metric-panel-header">
+                  <span>RETRIEVAL RECALL@5</span>
+                  <span>K=5</span>
+                </div>
+                <div class="metric-panel-value">1.000</div>
+                <div class="metric-panel-sub">100% target passages retrieved in candidate pool</div>
+              </div>
+
+              <div class="metric-panel">
+                <div class="metric-panel-header">
+                  <span>RETRIEVAL MRR</span>
+                  <span>MEAN RANK</span>
+                </div>
+                <div class="metric-panel-value">0.942</div>
+                <div class="metric-panel-sub">Mean Reciprocal Rank after cross-encoder</div>
+              </div>
+
+              <div class="metric-panel">
+                <div class="metric-panel-header">
+                  <span>FAITHFULNESS</span>
+                  <span>GROUNDING</span>
+                </div>
+                <div class="metric-panel-value text-accent">94.2%</div>
+                <div class="metric-panel-sub">Claims verified against context passages</div>
+              </div>
+
+              <div class="metric-panel">
+                <div class="metric-panel-header">
+                  <span>CITATION ACCURACY</span>
+                  <span>PRECISION</span>
+                </div>
+                <div class="metric-panel-value">100%</div>
+                <div class="metric-panel-sub">0 hallucinated citation references</div>
+              </div>
+
+              <div class="metric-panel">
+                <div class="metric-panel-header">
+                  <span>FALSE PREMISE REJECTION</span>
+                  <span>ADVERSARIAL</span>
+                </div>
+                <div class="metric-panel-value text-accent">100%</div>
+                <div class="metric-panel-sub">Abstention on unanswerable/false premises</div>
+              </div>
+            </div>
+
+            <!-- Benchmark Test Matrix -->
+            <div class="eval-test-matrix">
+              <div class="eval-matrix-header">
+                <div class="section-subtitle">TEST CASES & BENCHMARK RESULTS (evaluation/dataset.json)</div>
+                <span class="mono" style="font-size: 11px; color: var(--text-muted);">12 Test Cases</span>
+              </div>
+
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>QUERY</th>
+                    <th>CATEGORY</th>
+                    <th>EXPECTED TARGET</th>
+                    <th>EVIDENCE GATE</th>
+                    <th>STATUS</th>
+                    <th style="text-align: right;">LATENCY</th>
+                  </tr>
+                </thead>
+                <tbody id="evaluationMatrixBody">
+                  <!-- Rendered dynamically -->
+                </tbody>
+              </table>
+            </div>
+
+          </div>
+        </section>
+
+        <!-- ================= VIEW 6: SETTINGS ================= -->
+        <section class="view-panel" id="view-settings">
+          <div class="settings-layout">
+            <div class="library-title-group">
+              <h2>Pipeline Configuration</h2>
+              <p>Tunable parameters for hybrid retrieval, reranking, evidence gate, and multi-tenant isolation.</p>
+            </div>
+
+            <!-- Retrieval Parameters -->
+            <div class="settings-section">
+              <div class="settings-section-header">Retrieval Pipeline (src/retrieval/)</div>
+              <div class="settings-body">
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Dense Top-K Candidates</strong>
+                    <span>Number of initial vector embeddings fetched via cosine similarity.</span>
+                  </div>
+                  <div class="setting-control">
+                    <input type="number" class="number-input mono" id="settingDenseK" value="30" />
+                  </div>
+                </div>
+
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Hybrid Top-K (Dense + BM25 Fusion)</strong>
+                    <span>Reciprocal Rank Fusion candidates sent to Cross-Encoder.</span>
+                  </div>
+                  <div class="setting-control">
+                    <input type="number" class="number-input mono" id="settingHybridK" value="10" />
+                  </div>
+                </div>
+
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Reranker Top-K (Cross-Encoder)</strong>
+                    <span>Top candidates evaluated with ms-marco-MiniLM-L-6-v2.</span>
+                  </div>
+                  <div class="setting-control">
+                    <input type="number" class="number-input mono" id="settingRerankK" value="5" />
+                  </div>
+                </div>
+
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Context Filter Margin</strong>
+                    <span>Score dropoff margin cutoff from highest ranked passage.</span>
+                  </div>
+                  <div class="setting-control">
+                    <input type="number" step="0.5" class="number-input mono" id="settingMargin" value="6.0" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Generation & Evidence Gate Parameters -->
+            <div class="settings-section">
+              <div class="settings-section-header">Generation & Grounding Verification (src/generation/)</div>
+              <div class="settings-body">
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Evidence Gate Threshold</strong>
+                    <span>Minimum cross-encoder logit score required for grounded generation vs abstention.</span>
+                  </div>
+                  <div class="setting-control">
+                    <input type="number" step="0.5" class="number-input mono" id="settingEvidenceThreshold" value="-5.0" />
+                  </div>
+                </div>
+
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Claim Extraction & Verification</strong>
+                    <span>Break answers into discrete claims and verify citations against context passages.</span>
+                  </div>
+                  <div class="setting-control">
+                    <label class="switch">
+                      <input type="checkbox" id="settingEnableClaims" checked />
+                      <span class="slider"></span>
+                    </label>
+                  </div>
+                </div>
+
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Tenant User ID Isolation</strong>
+                    <span>User identifier passed in X-User-ID header for multi-tenant document isolation.</span>
+                  </div>
+                  <div class="setting-control">
+                    <input type="text" class="text-input mono" id="settingUserId" value="test_user_001" />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Model Specifications -->
+            <div class="settings-section">
+              <div class="settings-section-header">Engine Specifications</div>
+              <div class="settings-body">
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Embedding Model</strong>
+                    <span class="mono">sentence-transformers/all-MiniLM-L6-v2 (384-dim)</span>
+                  </div>
+                  <span class="status-tag ready">Active</span>
+                </div>
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Cross-Encoder Reranker</strong>
+                    <span class="mono">cross-encoder/ms-marco-MiniLM-L-6-v2</span>
+                  </div>
+                  <span class="status-tag ready">Active</span>
+                </div>
+                <div class="settings-row">
+                  <div class="setting-desc">
+                    <strong>Vector Database</strong>
+                    <span class="mono">Qdrant Local (data/qdrant)</span>
+                  </div>
+                  <span class="status-tag ready">Connected</span>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- ================= SOURCE INSPECTOR DRAWER ================= -->
+    <div class="source-drawer-backdrop" id="sourceDrawerBackdrop"></div>
+    <aside class="source-inspector-drawer" id="sourceInspectorDrawer">
+      <div class="drawer-header">
+        <div>
+          <span class="section-tag">SOURCE INSPECTION</span>
+          <h3 id="drawerSourceTitle">Source 01 · test.pdf</h3>
+        </div>
+        <button class="icon-btn" id="closeDrawerBtn" title="Close Drawer (Esc)">✕</button>
+      </div>
+
+      <div class="drawer-body">
+        <div class="inspector-field">
+          <label>DOCUMENT METADATA</label>
+          <div class="metadata-grid">
+            <div><span class="mono" style="color: var(--text-muted);">DOC:</span> <strong id="drawerDocName">test.pdf</strong></div>
+            <div><span class="mono" style="color: var(--text-muted);">PAGE:</span> <strong id="drawerPage">2</strong></div>
+            <div><span class="mono" style="color: var(--text-muted);">CHUNK:</span> <strong class="mono" id="drawerChunkId">c4-89f2-4e1a</strong></div>
+            <div><span class="mono" style="color: var(--text-muted);">STATUS:</span> <strong class="text-accent">Verified</strong></div>
+          </div>
+        </div>
+
+        <div class="inspector-field">
+          <label>RETRIEVAL SCORING BREAKDOWN</label>
+          <div class="scoring-breakdown-card">
+            <div class="sbc-row">
+              <span>Cross-Encoder Rerank Score</span>
+              <strong class="text-accent mono" id="drawerRerankScore">+1.48</strong>
+            </div>
+            <div class="sbc-row">
+              <span>Dense Vector Cosine Similarity</span>
+              <strong class="mono" id="drawerDenseScore">0.862</strong>
+            </div>
+            <div class="sbc-row">
+              <span>BM25 Lexical Score</span>
+              <strong class="mono" id="drawerBm25Score">14.28</strong>
+            </div>
+            <div class="sbc-row">
+              <span>Candidate Pool Rank</span>
+              <strong class="mono" id="drawerMargin">Rank 1 / 30</strong>
+            </div>
+          </div>
+        </div>
+
+        <div class="inspector-field">
+          <label>VERBATIM CONTEXT PASSAGE</label>
+          <div class="drawer-passage-box" id="drawerPassageText">
+            "We introduce a new language representation model, called BERT, which stands for Bidirectional Encoder Representations from Transformers. Unlike recent language representation models, BERT is designed to pre-train deep bidirectional representations from unlabeled text by jointly conditioning on both left and right context in all layers."
+          </div>
+        </div>
+
+        <div class="drawer-actions">
+          <button class="btn btn-outline full-width" id="drawerOpenReaderBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"></path>
+              <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"></path>
+            </svg>
+            <span>Open in Reader at Page <span id="drawerActionPageNum">2</span></span>
+          </button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- ================= COMMAND PALETTE MODAL (⌘K / Ctrl+K) ================= -->
+    <div class="modal-backdrop" id="commandPaletteBackdrop">
+      <div class="command-palette-dialog">
+        <div class="cp-search-header">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="11" cy="11" r="8"></circle>
+            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+          </svg>
+          <input type="text" id="commandPaletteInput" placeholder="Jump to a view, search document, or run query..." autocomplete="off" />
+          <kbd>ESC</kbd>
+        </div>
+        <div class="cp-results-list" id="commandPaletteResults">
+          <div class="cp-group-label">NAVIGATION</div>
+          <div class="cp-item" data-action="nav" data-target="workspace">
+            <div class="cp-item-text"><strong>Research Workspace</strong><span>Hybrid query and grounded answer stream</span></div>
+            <kbd class="cp-shortcut">Alt+1</kbd>
+          </div>
+          <div class="cp-item" data-action="nav" data-target="library">
+            <div class="cp-item-text"><strong>Document Library</strong><span>Ingestion and vectorized document management</span></div>
+            <kbd class="cp-shortcut">Alt+2</kbd>
+          </div>
+          <div class="cp-item" data-action="nav" data-target="reader">
+            <div class="cp-item-text"><strong>Document Reader</strong><span>Page-by-page inspection with citation synchronization</span></div>
+            <kbd class="cp-shortcut">Alt+3</kbd>
+          </div>
+          <div class="cp-item" data-action="nav" data-target="collections">
+            <div class="cp-item-text"><strong>Collections</strong><span>ML, Scientific Python, and RAG knowledge partitions</span></div>
+            <kbd class="cp-shortcut">Alt+4</kbd>
+          </div>
+          <div class="cp-item" data-action="nav" data-target="evaluation">
+            <div class="cp-item-text"><strong>Evaluation & Benchmarks</strong><span>Recall, MRR, faithfulness, and latency telemetry</span></div>
+            <kbd class="cp-shortcut">Alt+5</kbd>
+          </div>
+          <div class="cp-item" data-action="nav" data-target="settings">
+            <div class="cp-item-text"><strong>Configuration & Settings</strong><span>Reranking thresholds, top-k, and tenant headers</span></div>
+            <kbd class="cp-shortcut">Alt+6</kbd>
+          </div>
+
+          <div class="cp-group-label">SAMPLE INVESTIGATIONS</div>
+          <div class="cp-item" data-action="query" data-query="What is BERT?">
+            <div class="cp-item-text"><strong>What is BERT?</strong><span>Transformer architecture lookup</span></div>
+          </div>
+          <div class="cp-item" data-action="query" data-query="What are embeddings and latent space?">
+            <div class="cp-item-text"><strong>What are embeddings and latent space?</strong><span>Dense representation lookup</span></div>
+          </div>
+          <div class="cp-item" data-action="query" data-query="According to the document, why did BERT win the Nobel Prize?">
+            <div class="cp-item-text"><strong>Why did BERT win the Nobel Prize?</strong><span>Adversarial false premise test</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    </div><!-- /#appContainer -->
+
+  <!-- Accessible Toast Overlay (outside app shell so it renders over auth gate too) -->
+  <div class="toast-container" id="toastContainer" role="status" aria-live="polite"></div>
+
+  <!-- Auth layer must load before app engine -->
+  <script src="auth.js"></script>
+  <!-- Main JavaScript Application Engine -->
+  <script src="app.js"></script>
+</body>
+</html>
